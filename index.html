@@ -30,7 +30,8 @@ h2{font:700 17px var(--font);margin:0}
 .stage{display:grid;place-items:center;padding:6px 0 24px}
 .disc{width:min(300px,72vw);aspect-ratio:1;border-radius:50%;position:relative;background:repeating-radial-gradient(circle,#090510 0 2px,#150d24 2px 3px);box-shadow:0 0 0 7px rgba(var(--ac),.1),0 0 70px rgba(var(--ac),.4),inset 0 0 0 2px rgba(255,255,255,.05)}
 .disc::before{content:"";position:absolute;inset:0;border-radius:50%;background:conic-gradient(transparent 0 18%,rgba(255,255,255,.1) 25%,transparent 33% 68%,rgba(255,255,255,.08) 75%,transparent 83%)}
-.disc::after{content:"";position:absolute;inset:33%;border-radius:50%;background:radial-gradient(circle,#050309 0 6%,transparent 6.5%),conic-gradient(from 20deg,var(--hot),var(--deep),var(--accent),var(--hot));box-shadow:0 0 0 3px rgba(0,0,0,.5)}
+.disc::after{content:"";position:absolute;inset:33%;border-radius:50%;background:radial-gradient(circle,#050309 0 4%,transparent 4.5%),var(--lbl,conic-gradient(from 20deg,var(--hot),var(--deep),var(--accent),var(--hot)));box-shadow:0 0 0 3px rgba(0,0,0,.5);transition:inset .35s}
+.disc.art::after{inset:19%}
 .now{font:700 23px/1.2 var(--font);margin:0;overflow-wrap:anywhere}
 .sub{color:var(--muted);font-size:14px;margin:4px 0 18px}
 input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:20px;background:none;margin:0;cursor:pointer}
@@ -255,12 +256,77 @@ function remove(i) {
   const t = tracks[i], l = curList();
   l.songs = l.songs.filter(id => id !== t.id);
   save();
-  if (!state.lists.some(x => x.songs.includes(t.id))) { DB.del('songs', t.id); URL.revokeObjectURL(t.url); delete urls[t.id]; }
+  if (!state.lists.some(x => x.songs.includes(t.id))) { DB.del('songs', t.id); URL.revokeObjectURL(t.url); delete urls[t.id]; dropCover(t.id); }
   hist = hist.filter(h => h !== t.id);
   tracks.splice(i, 1);
-  if (i === idx) { audio.pause(); audio.removeAttribute('src'); idx = -1; $('title').textContent = 'Nothing playing'; $('artist').textContent = 'Pick a song from the playlist'; }
+  if (i === idx) { audio.pause(); audio.removeAttribute('src'); idx = -1; $('title').textContent = 'Nothing playing'; $('artist').textContent = 'Pick a song from the playlist'; clearArt(); }
   else if (i < idx) idx--;
   render();
+}
+
+// ---- Cover art from the MP3's ID3 tag (shown on the disc label) ----
+const covers = {}; // song id -> blob URL, or null when the file has no usable art
+function id3Unsync(d) { const o = []; for (let i = 0; i < d.length; i++) { o.push(d[i]); if (d[i] === 0xFF && d[i + 1] === 0) i++; } return Uint8Array.from(o); }
+function sniffImg(d, from) {
+  for (let i = from; i < Math.min(d.length - 4, from + 64); i++) {
+    if (d[i] === 0xFF && d[i + 1] === 0xD8 && d[i + 2] === 0xFF) return [i, 'image/jpeg'];
+    if (d[i] === 0x89 && d[i + 1] === 0x50 && d[i + 2] === 0x4E && d[i + 3] === 0x47) return [i, 'image/png'];
+    if (d[i] === 0x47 && d[i + 1] === 0x49 && d[i + 2] === 0x46) return [i, 'image/gif'];
+    if (d[i] === 0x52 && d[i + 1] === 0x49 && d[i + 2] === 0x46 && d[i + 3] === 0x46 && d[i + 8] === 0x57) return [i, 'image/webp'];
+  }
+  return null;
+}
+async function id3Cover(blob) {
+  const h = new Uint8Array(await blob.slice(0, 10).arrayBuffer());
+  if (h[0] !== 0x49 || h[1] !== 0x44 || h[2] !== 0x33) return null; // not "ID3"
+  const ver = h[3], hflags = h[5];
+  const size = ((h[6] & 127) << 21) | ((h[7] & 127) << 14) | ((h[8] & 127) << 7) | (h[9] & 127);
+  if (ver < 2 || ver > 4 || size < 10 || size > 40e6) return null;
+  let d = new Uint8Array(await blob.slice(10, 10 + size).arrayBuffer());
+  if (ver < 4 && (hflags & 0x80)) d = id3Unsync(d);
+  let p = 0;
+  if (ver >= 3 && (hflags & 0x40) && d.length > 6) { // skip the extended header
+    p = ver === 4 ? (((d[0] & 127) << 21) | ((d[1] & 127) << 14) | ((d[2] & 127) << 7) | (d[3] & 127)) : (((d[0] << 24) | (d[1] << 16) | (d[2] << 8) | d[3]) >>> 0) + 4;
+  }
+  const hl = ver === 2 ? 6 : 10, idLen = ver === 2 ? 3 : 4, found = [];
+  while (p + hl <= d.length && d[p] !== 0) {
+    const id = String.fromCharCode(...d.subarray(p, p + idLen));
+    let fs, ff = 0;
+    if (ver === 2) fs = (d[p + 3] << 16) | (d[p + 4] << 8) | d[p + 5];
+    else if (ver === 3) { fs = ((d[p + 4] << 24) | (d[p + 5] << 16) | (d[p + 6] << 8) | d[p + 7]) >>> 0; ff = (d[p + 8] << 8) | d[p + 9]; }
+    else { fs = ((d[p + 4] & 127) << 21) | ((d[p + 5] & 127) << 14) | ((d[p + 6] & 127) << 7) | (d[p + 7] & 127); ff = (d[p + 8] << 8) | d[p + 9]; }
+    const s = p + hl, e = s + fs;
+    if (fs < 0 || e > d.length) break;
+    if (id === 'APIC' || id === 'PIC') {
+      let f = d.subarray(s, e);
+      if (ver === 4) { if (ff & 0x01) f = f.subarray(4); if ((ff & 0x02) || (hflags & 0x80)) f = id3Unsync(f); }
+      const enc = f[0]; let q = 1;
+      if (id === 'PIC') q += 3; else { while (q < f.length && f[q] !== 0) q++; q++; }
+      const type = f[q]; q++;
+      if (enc === 1 || enc === 2) { while (q + 1 < f.length && !(f[q] === 0 && f[q + 1] === 0)) q += 2; q += 2; }
+      else { while (q < f.length && f[q] !== 0) q++; q++; }
+      const img = sniffImg(f, Math.max(0, q - 2)) || sniffImg(f, 0);
+      if (img) found.push({ type, bytes: f.slice(img[0]), mime: img[1] });
+    }
+    p = e;
+  }
+  const best = found.find(x => x.type === 3) || found[0];
+  return best ? new Blob([best.bytes], { type: best.mime }) : null;
+}
+const discEl = $('disc');
+function clearArt() { discEl.classList.remove('art'); discEl.style.removeProperty('--lbl'); }
+function dropCover(id) { if (covers[id]) URL.revokeObjectURL(covers[id]); delete covers[id]; }
+async function showArt(t) {
+  clearArt();
+  if (!(t.id in covers)) {
+    covers[t.id] = null;
+    try { const b = await id3Cover(t.blob); if (b) covers[t.id] = URL.createObjectURL(b); } catch (e) {}
+  }
+  const u = covers[t.id];
+  if (!u || idx < 0 || tracks[idx] !== t) return;
+  const img = new Image(); // make sure the picture really decodes before using it
+  img.onload = () => { if (idx >= 0 && tracks[idx] === t) { discEl.style.setProperty('--lbl', 'url("' + u + '") center/cover no-repeat'); discEl.classList.add('art'); } };
+  img.src = u;
 }
 let triedFallback = false;
 function load(i, play, back) {
@@ -277,6 +343,7 @@ function load(i, play, back) {
   $('spdnote').textContent = (sp != null && isFinite(sp)) ? 'Using the saved speed for this song' : 'Speed changes are remembered per song';
   $('title').textContent = t.title;
   $('artist').textContent = t.artist;
+  showArt(t);
   if (play) audio.play().catch(() => {});
   render();
 }
@@ -526,7 +593,7 @@ function renderLists() {
   $('pldel').disabled = state.lists.length < 2;
 }
 async function showList() {
-  hist = []; pendingAuto = false;
+  hist = []; pendingAuto = false; clearArt();
   idx = -1; audio.pause(); audio.removeAttribute('src');
   $('title').textContent = 'Nothing playing'; $('artist').textContent = 'Pick a song from the playlist';
   $('seek').value = 0; $('cur').textContent = '0:00'; $('dur').textContent = '0:00';
@@ -578,7 +645,7 @@ $('pldel').onclick = () => {
   clearTimeout(delArm); delArm = null; $('pldel').textContent = 'Delete';
   const l = curList();
   state.lists = state.lists.filter(x => x !== l); state.cur = state.lists[0].id;
-  l.songs.forEach(id => { if (!state.lists.some(x => x.songs.includes(id))) { DB.del('songs', id); delete urls[id]; } });
+  l.songs.forEach(id => { if (!state.lists.some(x => x.songs.includes(id))) { DB.del('songs', id); delete urls[id]; dropCover(id); } });
   save(); showList();
 };
 
