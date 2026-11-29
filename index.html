@@ -124,7 +124,9 @@ option{background:var(--solid);color:var(--text)}
 .settings #cres{padding:5px 14px;font-size:12px}
 
 .grid>*{min-width:0}
-.right{min-width:0}
+.right{min-width:0;grid-template-columns:minmax(0,1fr)}
+.right>*{min-width:0}
+html,body{max-width:100%;overflow-x:hidden}
 .lyline{overflow-wrap:anywhere}
 .lyin{animation:lyin .5s cubic-bezier(.2,.8,.2,1)}
 @keyframes lyin{from{opacity:0;transform:translateY(14px) scale(.97);filter:blur(5px)}to{opacity:1;transform:none;filter:none}}
