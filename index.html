@@ -17,12 +17,12 @@ body{margin:0;color:var(--text);font-family:var(--font);background:var(--bg)}
 .bg i:nth-child(1){top:-30%;right:-20%;background:radial-gradient(circle,rgba(var(--ac),.42),transparent 62%)}
 .bg i:nth-child(2){left:-28%;top:30%;background:radial-gradient(circle,rgba(var(--ac2),.4),transparent 62%)}
 .bg i:nth-child(3){right:-18%;bottom:-38%;background:radial-gradient(circle,rgba(var(--ac3),.22),transparent 62%)}
-main{max-width:1000px;margin:0 auto;padding:24px 18px 48px}
+main{max-width:1000px;margin:0 auto;padding:24px 18px 48px;overflow-x:clip}
 h1{font:800 28px/1 var(--font);letter-spacing:-.03em;margin:0}
 h2{font:700 17px var(--font);margin:0}
 [hidden]{display:none!important}
-.grid{display:grid;gap:26px}
-@media(min-width:860px){.grid{grid-template-columns:minmax(380px,430px) 1fr;gap:32px;align-items:start}.deck{position:sticky;top:20px}}
+.grid{display:grid;gap:26px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:860px){.grid{grid-template-columns:minmax(380px,430px) minmax(0,1fr);gap:32px;align-items:start}.deck{position:sticky;top:20px}}
 .deck,.speed{background:var(--glass);border:1px solid var(--line);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px)}
 .deck{border-radius:32px;padding:26px 24px 22px;box-shadow:0 30px 80px rgba(var(--ac2),.2)}
 .speed{border-radius:24px;padding:22px}
@@ -104,7 +104,7 @@ option{background:var(--solid);color:var(--text)}
 .cog{width:44px;height:44px;padding:0;display:grid;place-items:center}
 .cog svg{width:22px;height:22px;transition:transform .4s}
 .cog:hover svg,.cog[aria-expanded=true] svg{transform:rotate(60deg)}
-.settings{position:absolute;right:0;top:calc(100% - 8px);z-index:30;width:300px;max-width:calc(100vw - 36px);padding:18px;border-radius:20px;background:var(--solid);border:1px solid var(--line);box-shadow:0 24px 70px rgba(0,0,0,.65),0 0 40px rgba(var(--ac),.15)}
+.settings{position:absolute;right:0;top:calc(100% - 8px);z-index:30;width:300px;max-height:calc(100vh - 110px);overflow-y:auto;max-width:calc(100vw - 36px);padding:18px;border-radius:20px;background:var(--solid);border:1px solid var(--line);box-shadow:0 24px 70px rgba(0,0,0,.65),0 0 40px rgba(var(--ac),.15)}
 .setlabel{margin:12px 0 0;font-size:13px;color:var(--muted)}
 .wheelwrap{display:grid;place-items:center;margin:10px 0 14px}
 .wheel{position:relative;width:200px;height:200px;border-radius:50%;background:radial-gradient(circle closest-side,#fff,rgba(255,255,255,0)),conic-gradient(#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00);touch-action:none;cursor:crosshair;box-shadow:0 0 0 2px var(--line)}
@@ -122,6 +122,17 @@ option{background:var(--solid);color:var(--text)}
 .sw{width:26px;height:26px;padding:0;border-radius:50%;border:2px solid rgba(255,255,255,.25)}
 .sw.on{border-color:#fff}
 .settings #cres{padding:5px 14px;font-size:12px}
+
+.grid>*{min-width:0}
+.right{min-width:0}
+.lyline{overflow-wrap:anywhere}
+.lyin{animation:lyin .5s cubic-bezier(.2,.8,.2,1)}
+@keyframes lyin{from{opacity:0;transform:translateY(14px) scale(.97);filter:blur(5px)}to{opacity:1;transform:none;filter:none}}
+#lytxt{background:linear-gradient(90deg,var(--accent-t) 0 50%,var(--text) 50% 100%);background-size:200% 100%;background-position:100% 0;-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent}
+#lytxt.sweep{animation:lysweep var(--dur,3s) linear var(--delay,0s) forwards}
+#lytxt.paused{animation-play-state:paused}
+@keyframes lysweep{to{background-position:0 0}}
+@media (prefers-reduced-motion:reduce){.lyin,#lytxt.sweep{animation:none}}
 </style>
 </head>
 <body>
@@ -144,6 +155,10 @@ option{background:var(--solid);color:var(--text)}
       <div class="swatches" id="swatches"></div>
       <button id="cres">Reset to purple</button>
       <p class="hint">Any color works. Very dark or very bright colors can be harder to read.</p>
+      <div class="vrcrow" id="vrcrow" hidden>
+        <p class="setlabel">VRChat</p>
+        <label class="chk"><input type="checkbox" id="vrcbox"><span>Send lyrics to VRChat<small>In VRChat turn on OSC: Action Menu, Options, OSC, Enabled.</small></span></label>
+      </div>
     </div>
   </div>
   <div class="grid">
@@ -182,7 +197,7 @@ option{background:var(--solid);color:var(--text)}
       </section>
       <section class="speed lyr" id="lyr" hidden>
         <div class="sh"><h2>Lyrics</h2><button id="lyfind">Find lyrics</button></div>
-        <p class="lyline" id="lycur">Play a song to see its lyrics here</p>
+        <p class="lyline" id="lycur"><span id="lytxt">Play a song to see its lyrics here</span></p>
         <p class="lynext" id="lynext"></p>
         <div class="lysearch" id="lysearch" hidden>
           <div class="plform"><input id="lyq" placeholder="Song title and artist" aria-label="Search lyrics"><button id="lygo">Search</button></div>
@@ -194,7 +209,6 @@ option{background:var(--solid);color:var(--text)}
           <label>File speed <input type="number" id="lyfac" min="0.5" max="2" step="0.05" value="1"></label>
           <button id="lyclr">Remove lyrics</button>
         </div>
-        <label class="chk"><input type="checkbox" id="vrcbox"><span>Send lyrics to VRChat<small>In VRChat turn on OSC: Action Menu, Options, OSC, Enabled.</small></span></label>
         <p class="hint" id="lystat"></p>
       </section>
       <section class="plist">
@@ -214,6 +228,7 @@ option{background:var(--solid);color:var(--text)}
 const $ = id => document.getElementById(id);
 const audio = $('audio');
 let tracks = [], idx = -1;
+let hist = [], autoNext = false, pendingAuto = false;
 
 // ---- Helpers ----
 const fmt = s => isFinite(s) ? Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0') : '0:00';
@@ -239,14 +254,17 @@ function remove(i) {
   l.songs = l.songs.filter(id => id !== t.id);
   save();
   if (!state.lists.some(x => x.songs.includes(t.id))) { DB.del('songs', t.id); URL.revokeObjectURL(t.url); delete urls[t.id]; }
+  hist = hist.filter(h => h !== t.id);
   tracks.splice(i, 1);
   if (i === idx) { audio.pause(); audio.removeAttribute('src'); idx = -1; $('title').textContent = 'Nothing playing'; $('artist').textContent = 'Pick a song from the playlist'; }
   else if (i < idx) idx--;
   render();
 }
 let triedFallback = false;
-function load(i, play) {
+function load(i, play, back) {
   if (i < 0 || i >= tracks.length) return;
+  pendingAuto = autoNext; autoNext = false;
+  if (!back && idx >= 0 && tracks[idx] && idx !== i) { hist.push(tracks[idx].id); if (hist.length > 200) hist.shift(); }
   idx = i; triedFallback = false;
   const t = tracks[i];
   audio.src = t.url;
@@ -302,7 +320,7 @@ function setVol(v) {
 $('vol').oninput = () => { const v = parseFloat($('vol').value); if (v > 0) lastVol = v; setVol(v); };
 $('mute').onclick = () => { if (audio.volume > 0) { lastVol = audio.volume; setVol(0); } else setVol(lastVol || 1); };
 try { const s = parseFloat(localStorage.getItem('vol')); if (isFinite(s)) { if (s > 0) lastVol = s; setVol(Math.min(1, Math.max(0, s))); } } catch (e) {}
-$('pitch').onchange = applySpeed;
+$('pitch').onchange = () => { try { localStorage.setItem('pitch', $('pitch').checked ? '1' : '0'); } catch (e) {} applySpeed(); };
 $('play').onclick = () => {
   if (idx < 0 && tracks.length) return load(0, true);
   audio.paused ? audio.play().catch(() => {}) : audio.pause();
@@ -326,13 +344,15 @@ $('rep').onclick = () => {
   $('rep').title = 'Repeat: ' + ['off', 'all', 'one song'][repeat];
 };
 $('prev').onclick = () => {
-  if (audio.currentTime > 3) audio.currentTime = 0;
-  else tracks.length && load((idx - 1 + tracks.length) % tracks.length, true);
+  if (audio.currentTime > 3) { audio.currentTime = 0; return; }
+  while (hist.length) { const id = hist.pop(), j = tracks.findIndex(t => t.id === id); if (j >= 0 && j !== idx) { load(j, true, true); return; } }
+  if (tracks.length) load((idx - 1 + tracks.length) % tracks.length, true, true);
 };
 audio.onplay = audio.onpause = () => { $('play').textContent = audio.paused ? '▶' : '⏸'; render(); };
 audio.onended = () => {
   if (repeat === 2) { audio.currentTime = 0; audio.play().catch(() => {}); return; }
   if (!shuffle && repeat === 0 && idx === tracks.length - 1) { audio.currentTime = 0; return; }
+  autoNext = true;
   load(pick(), true);
 };
 audio.onloadedmetadata = () => {
@@ -504,6 +524,7 @@ function renderLists() {
   $('pldel').disabled = state.lists.length < 2;
 }
 async function showList() {
+  hist = []; pendingAuto = false;
   idx = -1; audio.pause(); audio.removeAttribute('src');
   $('title').textContent = 'Nothing playing'; $('artist').textContent = 'Pick a song from the playlist';
   $('seek').value = 0; $('cur').textContent = '0:00'; $('dur').textContent = '0:00';
@@ -561,8 +582,8 @@ $('pldel').onclick = () => {
 
 // ---- Lyrics + VRChat chatbox (desktop app only) ----
 if (window.vrc) {
-  $('lyr').hidden = false;
-  let lyr = null, lyrId = null, lastLine = -2, lastSent = '', busy = false;
+  $('lyr').hidden = false; $('vrcrow').hidden = false;
+  let lyr = null, lyrId = null, lastLine = -2, lastSent = '', busy = false, lastRate = 0;
   const vbox = $('vrcbox');
   try { vbox.checked = localStorage.getItem('vrc') === '1'; } catch (e) {}
   vbox.onchange = () => { try { localStorage.setItem('vrc', vbox.checked ? '1' : '0'); } catch (e) {} };
@@ -588,7 +609,7 @@ if (window.vrc) {
       $('lyfac').value = lyr.factor;
       $('lystat').textContent = 'Lyrics: ' + lyr.label;
     } else {
-      $('lycur').textContent = idx >= 0 ? 'No lyrics for this song yet. Click \u201cFind lyrics\u201d.' : 'Play a song to see its lyrics here';
+      $('lytxt').classList.remove('sweep'); $('lytxt').textContent = idx >= 0 ? 'No lyrics for this song yet. Click \u201cFind lyrics\u201d.' : 'Play a song to see its lyrics here';
       $('lynext').textContent = ''; $('lystat').textContent = '';
     }
   };
@@ -642,11 +663,28 @@ if (window.vrc) {
     const pos = audio.currentTime * lyr.factor + lyr.offset;
     let i = -1;
     for (let k = lyr.lines.length - 1; k >= 0; k--) if (lyr.lines[k].t <= pos) { i = k; break; }
-    if (i !== lastLine) {
-      lastLine = i;
-      $('lycur').textContent = i >= 0 ? (lyr.lines[i].text || '\u266a') : '\u2026';
-      $('lynext').textContent = lyr.lines[i + 1] ? lyr.lines[i + 1].text : '';
+    const rate = audio.playbackRate || 1, spd = lyr.factor * rate;
+    if (i !== lastLine || rate !== lastRate) {
+      const moved = i !== lastLine;
+      lastLine = i; lastRate = rate;
+      const cur = $('lycur'), txt = $('lytxt'), nx = $('lynext');
+      if (moved) {
+        txt.textContent = i >= 0 ? (lyr.lines[i].text || '\u266a') : '\u2026';
+        nx.textContent = lyr.lines[i + 1] ? lyr.lines[i + 1].text : '';
+      }
+      // the highlight sweeps across the line, timed to the song (and to the speed slider)
+      txt.classList.remove('sweep');
+      if (i >= 0) {
+        const gap = lyr.lines[i + 1] ? lyr.lines[i + 1].t - lyr.lines[i].t : 6;
+        txt.style.setProperty('--dur', (Math.min(Math.max(gap, 0.4), 7) / spd) + 's');
+        txt.style.setProperty('--delay', (-Math.max(0, pos - lyr.lines[i].t) / spd) + 's');
+      }
+      if (moved) { cur.classList.remove('lyin'); nx.classList.remove('lyin'); }
+      void txt.offsetWidth;
+      if (i >= 0) txt.classList.add('sweep');
+      if (moved) { cur.classList.add('lyin'); nx.classList.add('lyin'); }
     }
+    $('lytxt').classList.toggle('paused', audio.paused);
     if (vbox.checked && !audio.paused) {
       const text = i >= 0 ? lyr.lines[i].text : '';
       if (text !== lastSent) { lastSent = text; window.vrc.say(text ? '\u266a ' + text : ''); }
@@ -757,6 +795,71 @@ if (window.vrc) {
 
   try { const t = JSON.parse(localStorage.getItem('theme')); if (Array.isArray(t) && t.length === 3 && t.every(n => Number.isFinite(n))) hsv = rgb2hsv(...t.map(n => clamp(Math.round(n), 0, 255))); } catch (e) {}
   render();
+})();
+
+// ---- Saved pitch setting, notification + lock-screen controls, background-playback safety ----
+try { if (localStorage.getItem('pitch') === '0') { $('pitch').checked = false; applySpeed(); } } catch (e) {}
+
+// If the next song fails to start by itself (a call, or the phone put the app to sleep), keep trying
+let autoTries = 0;
+setInterval(() => {
+  if (pendingAuto && audio.paused && audio.getAttribute('src')) {
+    if (++autoTries > 120) { pendingAuto = false; autoTries = 0; return; }
+    audio.play().catch(() => {});
+  } else if (!pendingAuto) autoTries = 0;
+}, 2500);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && pendingAuto && audio.paused) audio.play().catch(() => {}); });
+$('play').addEventListener('click', () => { pendingAuto = false; });
+
+(function () {
+  const C = window.Capacitor;
+  let mode = null, plugin = null;
+  try { if (C && C.isNativePlatform && C.isNativePlatform()) { plugin = C.registerPlugin('MediaSession'); mode = 'native'; } } catch (e) {}
+  if (!mode && 'mediaSession' in navigator) mode = 'web';
+  if (!mode) return;
+  const safe = fn => { try { const r = fn(); if (r && r.catch) r.catch(() => {}); } catch (e) {} };
+  let artSent = false, lastState = '', asked = false;
+  function meta() {
+    const t = idx >= 0 ? tracks[idx] : null; if (!t) return;
+    let album = 'Playlistify'; try { album = curList().name; } catch (e) {}
+    if (mode === 'native') {
+      safe(() => plugin.setMetadata({ title: t.title, artist: 'Playlistify', album, artwork: !artSent && window.PL_ART ? [{ src: window.PL_ART, sizes: '192x192', type: 'image/png' }] : [] }));
+      artSent = true;
+    } else safe(() => { navigator.mediaSession.metadata = new MediaMetadata({ title: t.title, artist: 'Playlistify', album, artwork: location.protocol === 'file:' ? [{ src: 'icon.png', sizes: '512x512', type: 'image/png' }] : [] }); });
+  }
+  function state(s) {
+    if (s === lastState) return; lastState = s;
+    if (mode === 'native') safe(() => plugin.setPlaybackState({ playbackState: s }));
+    else safe(() => { navigator.mediaSession.playbackState = s; });
+  }
+  function pos() {
+    if (!audio.duration || !isFinite(audio.duration)) return;
+    const p = { duration: audio.duration, playbackRate: audio.playbackRate || 1, position: Math.min(audio.currentTime, audio.duration) };
+    if (mode === 'native') safe(() => plugin.setPositionState(p)); else safe(() => navigator.mediaSession.setPositionState(p));
+  }
+  function askNotifications() { // Android 13+ needs permission before the notification can show
+    if (mode !== 'native' || asked) return; asked = true;
+    try { if (localStorage.getItem('notifAsked')) return; localStorage.setItem('notifAsked', '1'); safe(() => C.registerPlugin('LocalNotifications').requestPermissions()); } catch (e) {}
+  }
+  const H = {
+    play: () => { pendingAuto = false; audio.play().catch(() => {}); },
+    pause: () => { pendingAuto = false; audio.pause(); },
+    previoustrack: () => $('prev').click(),
+    nexttrack: () => $('next').click(),
+    seekto: d => { if (d && isFinite(d.seekTime)) { audio.currentTime = d.seekTime; pos(); } }
+  };
+  Object.keys(H).forEach(a => {
+    if (mode === 'native') safe(() => plugin.setActionHandler({ action: a }, H[a]));
+    else safe(() => navigator.mediaSession.setActionHandler(a, H[a]));
+  });
+  audio.addEventListener('loadedmetadata', () => { meta(); pos(); });
+  audio.addEventListener('play', () => { meta(); state('playing'); pos(); askNotifications(); });
+  audio.addEventListener('playing', () => { pendingAuto = false; state('playing'); });
+  audio.addEventListener('pause', () => { if (!audio.ended) { state(idx < 0 ? 'none' : 'paused'); pos(); } });
+  audio.addEventListener('ended', () => { if (!pendingAuto && audio.paused) state('paused'); });
+  audio.addEventListener('seeked', pos);
+  audio.addEventListener('ratechange', pos);
+  setInterval(() => { if (!audio.paused) pos(); }, 10000);
 })();
 
 // ---- Start ----
